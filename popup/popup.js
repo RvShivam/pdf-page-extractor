@@ -109,10 +109,28 @@ async function fetchAndLoad(tabId) {
   await tryLoadDocument(bytes, '');
 }
 
+/**
+ * Fetch PDF bytes directly in the popup context.
+ * The extension has host_permissions: <all_urls>, so cross-origin fetches work
+ * here without needing the content script as a proxy — and without any message
+ * size limit.
+ */
 async function fetchPdfBytes(tabId) {
-  const res = await sendToTab(tabId, { type: 'GET_PDF_BYTES' });
-  if (!res?.success) throw new Error(res?.error || 'Could not read the PDF file.');
-  return new Uint8Array(res.bytes);
+  // Get the tab URL so we can fetch directly
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const url = tab?.url || state.pdfUrl;
+  if (!url) throw new Error('Could not determine PDF URL.');
+
+  let res;
+  try {
+    res = await fetch(url, { credentials: 'include' });
+  } catch (networkErr) {
+    throw new Error(`Network error: ${networkErr.message}`);
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+
+  const buffer = await res.arrayBuffer();
+  return new Uint8Array(buffer);
 }
 
 // ── 6. ENCRYPTION (FR-6b) ─────────────────────────────────────
@@ -529,11 +547,46 @@ function handleError(type, detail) {
 function onRetryClick() { state.pdfDoc ? showState('pdf-loaded') : detectAndLoad(); }
 
 // ── HELPERS ───────────────────────────────────────────────────
-function sendToTab(tabId, msg) {
+
+/**
+ * Send a message to a tab's content script.
+ * If the content script isn't injected yet ("Receiving end does not exist"),
+ * inject it on-demand via scripting.executeScript and retry once.
+ */
+async function sendToTab(tabId, msg) {
+  try {
+    return await _sendMessage(tabId, msg);
+  } catch (err) {
+    // Content script not present — inject it and retry
+    if (err.message && (
+      err.message.includes('Receiving end does not exist') ||
+      err.message.includes('Could not establish connection')
+    )) {
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId },
+          files: ['content/content.js'],
+        });
+        // Brief pause to let the script register its listener
+        await new Promise(r => setTimeout(r, 100));
+        return await _sendMessage(tabId, msg);
+      } catch (injectErr) {
+        // Injection failed (e.g. chrome:// pages) — rethrow original error
+        throw err;
+      }
+    }
+    throw err;
+  }
+}
+
+function _sendMessage(tabId, msg) {
   return new Promise((res, rej) => {
     chrome.tabs.sendMessage(tabId, msg, r => {
-      chrome.runtime.lastError ? rej(new Error(chrome.runtime.lastError.message)) : res(r);
+      chrome.runtime.lastError
+        ? rej(new Error(chrome.runtime.lastError.message))
+        : res(r);
     });
   });
 }
+
 function yieldToMain() { return new Promise(r => setTimeout(r, 0)); }

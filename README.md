@@ -38,12 +38,6 @@ No uploads. No servers. No cost. Everything stays on your machine.
 
 ---
 
-## 📸 Screenshots
-
-> _Add screenshots here after publishing_
-
----
-
 ## 🚀 Installation
 
 ### Option A — Developer Mode (local, free)
@@ -69,7 +63,7 @@ No uploads. No servers. No cost. Everything stays on your machine.
 
 ### Basic extraction
 
-1. Open any PDF in a Chrome tab (e.g. `https://example.com/report.pdf`)
+1. Open any PDF in a Chrome tab
 2. Click the **PDF Page Selector** icon in the toolbar
 3. Type your page selection in the input box
 4. Review the page cards — each selected page appears as a draggable card with a thumbnail
