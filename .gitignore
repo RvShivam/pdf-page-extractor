@@ -1,0 +1,16 @@
+# Node dependencies (only used for script to generate icons)
+node_modules/
+package-lock.json
+package.json
+
+# Python caches
+__pycache__/
+*.pyc
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Any random zips created during local testing
+*.zip
+*.crx
